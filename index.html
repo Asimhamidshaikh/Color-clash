@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <title>Color Clash - 2 Player Battle</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #111;
+      overflow: hidden;
+    }
+    
+    /* Player Zones */
+    .player-zone {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #p1-zone {
+      background: #1a1c23;
+      border-bottom: 4px solid #333;
+      transform: rotate(180deg); /* Flips top zone for player sitting opposite */
+    }
+    #p2-zone {
+      background: #1a1c23;
+    }
+
+    /* Text & UI */
+    .score {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: #888;
+      margin-bottom: 10px;
+    }
+    .word {
+      font-size: 3.5rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .btn {
+      padding: 12px 24px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+    
+    /* Center status banner */
+    #banner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #222;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 20px;
+      border: 2px solid #444;
+      font-weight: bold;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Player 1 (Top) -->
+  <div id="p1-zone" class="player-zone">
+    <div id="p1-score" class="score">P1 Score: 0</div>
+    <div id="p1-word" class="word">TAP TO START</div>
+  </div>
+
+  <div id="banner">MATCH COLOR & WORD!</div>
+
+  <!-- Player 2 (Bottom) -->
+  <div id="p2-zone" class="player-zone">
+    <div id="p2-word" class="word">TAP TO START</div>
+    <div id="p2-score" class="score">P2 Score: 0</div>
+  </div>
+
+  <script>
+    const COLORS = [
+      { name: 'RED', hex: '#ef4444' },
+      { name: 'BLUE', hex: '#3b82f6' },
+      { name: 'GREEN', hex: '#22c55e' },
+      { name: 'YELLOW', hex: '#eab308' },
+      { name: 'PURPLE', hex: '#a855f7' }
+    ];
+
+    let p1Score = 0;
+    let p2Score = 0;
+    let isMatch = false;
+    let gameActive = false;
+    let timer = null;
+
+    const p1Word = document.getElementById('p1-word');
+    const p2Word = document.getElementById('p2-word');
+    const p1ScoreEl = document.getElementById('p1-score');
+    const p2ScoreEl = document.getElementById('p2-score');
+    const banner = document.getElementById('banner');
+
+    function nextTurn() {
+      if (!gameActive) return;
+
+      // Pick a random word name
+      const wordObj = COLORS[Math.floor(Math.random() * COLORS.length)];
+      
+      // 40% chance to make font color MATCH the word name
+      isMatch = Math.random() < 0.4;
+      
+      let colorObj;
+      if (isMatch) {
+        colorObj = wordObj;
+      } else {
+        // Pick a non-matching color
+        const filtered = COLORS.filter(c => c.name !== wordObj.name);
+        colorObj = filtered[Math.floor(Math.random() * filtered.length)];
+      }
+
+      // Display to both players
+      p1Word.textContent = wordObj.name;
+      p1Word.style.color = colorObj.hex;
+
+      p2Word.textContent = wordObj.name;
+      p2Word.style.color = colorObj.hex;
+
+      // Automatically switch words every 1.8 seconds if nobody taps
+      clearTimeout(timer);
+      timer = setTimeout(nextTurn, 1800);
+    }
+
+    function handleTap(player) {
+      if (!gameActive) {
+        // Start game on first tap
+        gameActive = true;
+        p1Score = 0;
+        p2Score = 0;
+        updateScores();
+        banner.textContent = "FIRST TO 5 WINS!";
+        nextTurn();
+        return;
+      }
+
+      clearTimeout(timer);
+
+      if (isMatch) {
+        // Correct tap!
+        if (player === 1) p1Score++;
+        if (player === 2) p2Score++;
+        banner.textContent = `Player ${player} scored!`;
+      } else {
+        // Wrong tap! Penalty
+        if (player === 1) p1Score = Math.max(0, p1Score - 1);
+        if (player === 2) p2Score = Math.max(0, p2Score - 1);
+        banner.textContent = `Player ${player} mistapped (-1)`;
+      }
+
+      updateScores();
+
+      // Check win condition
+      if (p1Score >= 5 || p2Score >= 5) {
+        const winner = p1Score >= 5 ? 'Player 1' : 'Player 2';
+        p1Word.textContent = "GAME OVER";
+        p2Word.textContent = "GAME OVER";
+        banner.textContent = `${winner} Wins! Tap to replay.`;
+        gameActive = false;
+      } else {
+        setTimeout(nextTurn, 1000);
+      }
+    }
+
+    function updateScores() {
+      p1ScoreEl.textContent = `P1 Score: ${p1Score}`;
+      p2ScoreEl.textContent = `P2 Score: ${p2Score}`;
+    }
+
+    // Controls
+    document.getElementById('p1-zone').onclick = () => handleTap(1);
+    document.getElementById('p2-zone').onclick = () => handleTap(2);
+  </script>
+</body>
+</html>
+
